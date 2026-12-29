@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embed Designer</title>
+<style>
+body{font-family:-apple-system,sans-serif;background:#1e1f22;color:#dbdee1;max-width:520px;margin:auto;padding:16px}
+input,textarea,button{font:inherit;font-size:16px;width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border-radius:8px;border:1px solid #444;background:#2b2d31;color:inherit}
+input[type=color]{height:46px;padding:4px}button{background:#5865f2;border:0;color:#fff}
+#card{background:#2b2d31;border-left:4px solid #5865f2;border-radius:4px;padding:12px;margin-bottom:16px;overflow-wrap:anywhere;white-space:pre-wrap}
+#pt{font-weight:bold}#pf{font-size:12px;color:#949ba4;margin-top:8px}#pi{max-width:100%;margin-top:8px}
+</style></head><body>
+<h1>Embed Designer</h1>
+<div id="card"><div id="pt"></div><div id="pd"></div><img id="pi" alt="" hidden><div id="pf"></div></div>
+<label>Title<input id="title" maxlength="256" value="Hello!"></label>
+<label>Description<textarea id="description" rows="4" maxlength="4000">My first embed</textarea></label>
+<label>Colour<input type="color" id="color" value="#5865f2"></label>
+<label>Image link<input id="image" type="url" placeholder="https://..."></label>
+<label>Footer<input id="footer" maxlength="1500"></label>
+<label>Webhook link (keep it secret)<input id="hook" type="password" autocomplete="off"></label>
+<button id="send">Send to Discord</button>
+<button id="copy">Copy JSON</button>
+<p id="note" role="status"></p>
+<script>
+const $ = (id) => document.getElementById(id);
+function embed() {
+  const e = { color: parseInt($('color').value.slice(1), 16) };
+  if ($('title').value.trim()) e.title = $('title').value;
+  if ($('description').value.trim()) e.description = $('description').value;
+  if (/^https?:\/\//.test($('image').value)) e.image = { url: $('image').value };
+  if ($('footer').value.trim()) e.footer = { text: $('footer').value };
+  return e;
+}
+function draw() {
+  const e = embed();
+  $('card').style.borderLeftColor = $('color').value;
+  $('pt').textContent = e.title || '';
+  $('pd').textContent = e.description || '';
+  $('pf').textContent = e.footer ? e.footer.text : '';
+  $('pi').hidden = !e.image;
+  if (e.image) $('pi').src = e.image.url; else $('pi').removeAttribute('src');
+}
+document.addEventListener('input', draw);
+$('send').onclick = async () => {
+  const url = $('hook').value.trim();
+  const e = embed();
+  if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return $('note').textContent = 'Paste a Discord webhook link first.';
+  if (!e.title && !e.description && !e.image && !e.footer) return $('note').textContent = 'Write something first.';
+  $('send').disabled = true;
+  $('note').textContent = 'Sending...';
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ embeds: [e], allowed_mentions: { parse: [] } }) });
+    $('note').textContent = r.ok ? 'Sent!' : 'Discord refused it (error ' + r.status + ').';
+  } catch { $('note').textContent = 'Could not connect. Check your internet.'; }
+  $('send').disabled = false;
+};
+$('copy').onclick = async () => {
+  const json = JSON.stringify({ embeds: [embed()] }, null, 2);
+  try { await navigator.clipboard.writeText(json); $('note').textContent = 'Copied!'; }
+  catch { $('note').textContent = json; }
+};
+draw();
+</script>
+</body></html>
